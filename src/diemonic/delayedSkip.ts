@@ -19,7 +19,7 @@ import { getCategorySelection } from "../utils/skipRule";
 /** Сколько «тиков» показывает бейдж (5, 4, 3, 2, 1). */
 const COUNTDOWN_STEPS = 5;
 /** Длительность одного тика, мс. Полная задержка = COUNTDOWN_STEPS * STEP_DURATION_MS. */
-const STEP_DURATION_MS = 200;
+const STEP_DURATION_MS = 1000;
 /** Как часто проверяем состояние видео, мс. */
 const TICK_INTERVAL_MS = 50;
 /** Допуск при проверке, что видео всё ещё внутри сегмента, сек. */
@@ -128,13 +128,9 @@ function createBadge(video: HTMLVideoElement, onClick: () => void): HTMLElement 
     injectStyle();
     document.getElementById(BADGE_ID)?.remove();
 
-    // Внутри плеера бейдж виден и в полноэкранном режиме
-    const container = video.closest(".html5-video-player, .video-js") as HTMLElement | null;
-
     const badge = document.createElement("div");
     badge.id = BADGE_ID;
     badge.title = chrome.i18n.getMessage("diemonicCancelDelayedSkip") || "Cancel skip";
-    if (!container) badge.classList.add("diemonicFixed");
 
     // Не даём клику дойти до плеера (иначе YouTube поставит видео на паузу)
     for (const eventName of ["mousedown", "mouseup", "pointerdown", "pointerup", "dblclick"]) {
@@ -146,7 +142,9 @@ function createBadge(video: HTMLVideoElement, onClick: () => void): HTMLElement 
         onClick();
     });
 
-    (container ?? document.body).appendChild(badge);
+    // Бейдж закреплён в правом нижнем углу окна. В полноэкранном режиме кладём его
+    // внутрь полноэкранного элемента, иначе браузер его не покажет.
+    (document.fullscreenElement ?? document.body).appendChild(badge);
     return badge;
 }
 
@@ -157,9 +155,9 @@ function injectStyle(): void {
     style.id = STYLE_ID;
     style.textContent = `
         #${BADGE_ID} {
-            position: absolute;
+            position: fixed;
             right: 25px;
-            bottom: 70px;
+            bottom: 25px;
             width: 76px;
             height: 90px;
             line-height: 90px;
@@ -173,12 +171,8 @@ function injectStyle(): void {
             border-radius: 18px;
             cursor: pointer;
             user-select: none;
-            z-index: 1000;
+            z-index: 2147483647;
             transition: transform 0.1s, background-color 0.1s, border-color 0.1s;
-        }
-        #${BADGE_ID}.diemonicFixed {
-            position: fixed;
-            bottom: 25px;
         }
         #${BADGE_ID}:hover {
             background-color: rgb(33 33 33 / 90%);
