@@ -34,7 +34,8 @@ export enum CategorySkipOption {
     Disabled = -1,
     ShowOverlay,
     ManualSkip,
-    AutoSkip
+    AutoSkip,
+    DelayedAutoSkip // D!EMONIC: автопропуск после обратного отсчёта (src/diemonic/delayedSkip.ts)
 }
 
 export interface CategorySelection {

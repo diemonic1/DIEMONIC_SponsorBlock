@@ -3,6 +3,7 @@ import * as React from "react";
 import Config, { ConfigurationID } from "../../config"
 import * as CompileConfig from "../../../config.json";
 import { Category, CategorySkipOption } from "../../types";
+import { supportsDelayedAutoSkip } from "../../diemonic/categories";
 
 import { getCategorySuffix } from "../../utils/categoryUtils";
 import { ToggleOptionComponent } from "./ToggleOptionComponent";
@@ -41,6 +42,8 @@ export function CategorySkipOptionsComponent(props: CategorySkipOptionsProps): R
                 return "manualSkip";
             case CategorySkipOption.AutoSkip:
                 return "autoSkip";
+            case CategorySkipOption.DelayedAutoSkip: // D!EMONIC
+                return "delayedAutoSkip";
             case CategorySkipOption.FallbackToDefault:
                 return "fallbackToDefault";
             default:
@@ -155,6 +158,9 @@ function skipOptionSelected(event: React.ChangeEvent<HTMLSelectElement>,
         case "manualSkip":
             option = CategorySkipOption.ManualSkip;
             break;
+        case "delayedAutoSkip": // D!EMONIC
+            option = CategorySkipOption.DelayedAutoSkip;
+            break;
         case "autoSkip":
             option = CategorySkipOption.AutoSkip;
 
@@ -174,6 +180,7 @@ function getCategorySkipOptions(category: Category, isDefaultConfig: boolean): J
     const elements: JSX.Element[] = [];
 
     let optionNames = ["disable", "showOverlay", "manualSkip", "autoSkip"];
+    if (supportsDelayedAutoSkip(category)) optionNames = ["disable", "showOverlay", "manualSkip", "delayedAutoSkip", "autoSkip"]; // D!EMONIC
     if (category === "chapter") optionNames = ["disable", "showOverlay"]
     else if (category === "exclusive_access") optionNames = ["disable", "showOverlay"];
 

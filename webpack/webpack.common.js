@@ -8,6 +8,7 @@ const srcDir = '../src/';
 const fs = require("fs");
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 const configDiffPlugin = require('./configDiffPlugin');
+const applyDiemonicLocaleOverrides = require('../diemonic/applyLocaleOverrides'); // D!EMONIC
 
 const edgeLanguages = [
     "de",
@@ -158,7 +159,7 @@ module.exports = env => {
                         },
                         transform(content, path) {
                             if (path.match(/(\/|\\)_locales(\/|\\).+/)) {
-                                const parsed = JSON.parse(content.toString());
+                                const parsed = applyDiemonicLocaleOverrides(JSON.parse(content.toString()), path); // D!EMONIC
                                 if (env.browser.toLowerCase() === "safari") {
                                     parsed.fullName.message = parsed.fullName.message.match(/^.+(?= [-–])/)?.[0] || parsed.fullName.message;
                                     if (parsed.fullName.message.length > 40) {

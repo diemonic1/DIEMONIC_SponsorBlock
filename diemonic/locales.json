@@ -1,0 +1,21 @@
+{
+    "_comment": "D!EMONIC: переопределения строк локализации. Подмешиваются в dist/_locales при сборке (diemonic/applyLocaleOverrides.js). Ключ \"*\" применяется ко всем языкам, остальные — к конкретному языку. Для языков без своего перевода Chrome берёт строку из en (default_locale).",
+    "*": {
+        "fullName": "D!EMONIC | SponsorBlock для YouTube"
+    },
+    "en": {
+        "delayedAutoSkip": "Auto skip with delay",
+        "diemonicCancelDelayedSkip": "Cancel skip",
+        "diemonicModification": "Modified by D!EMONIC"
+    },
+    "ru": {
+        "delayedAutoSkip": "Автопропуск с задержкой",
+        "diemonicCancelDelayedSkip": "Отменить пропуск",
+        "diemonicModification": "Модификация от D!EMONIC"
+    },
+    "uk": {
+        "delayedAutoSkip": "Автопропуск із затримкою",
+        "diemonicCancelDelayedSkip": "Скасувати пропуск",
+        "diemonicModification": "Модифікація від D!EMONIC"
+    }
+}

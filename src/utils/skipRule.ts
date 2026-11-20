@@ -174,7 +174,7 @@ export function getCategoryDefaultSelection(category: string): CategorySelection
 
 type TokenType =
     | "if" // Keywords
-    | "disabled" | "show overlay" | "manual skip" | "auto skip" // Skip option
+    | "disabled" | "show overlay" | "manual skip" | "auto skip" | "delayed skip" // Skip option (D!EMONIC: delayed skip)
     | `${SkipRuleAttribute}` // Segment attributes
     | `${SkipRuleOperator}` // Segment attribute operators
     | "and" | "or" | "not" // Expression operators
@@ -383,7 +383,7 @@ class Lexer {
             }
         } else {
             const keyword2 = this.expectKeyword(
-                [ "disabled", "show overlay", "manual skip", "auto skip" ], false);
+                [ "disabled", "show overlay", "manual skip", "auto skip", "delayed skip" ], false);
 
             if (keyword2 !== null) {
                 kind = "word";
@@ -731,7 +731,7 @@ class Parser {
         this.expect(["if"], rule.comments.length !== 0 ? "expected `if` after `comment`" : "expected `if`", true);
         rule.predicate = this.parsePredicate();
 
-        this.expect(["disabled", "show overlay", "manual skip", "auto skip"], "expected skip option after condition", true);
+        this.expect(["disabled", "show overlay", "manual skip", "auto skip", "delayed skip"], "expected skip option after condition", true);
         switch (this.previous.type) {
             case "disabled":
                 rule.skipOption = CategorySkipOption.Disabled;
@@ -744,6 +744,9 @@ class Parser {
                 break;
             case "auto skip":
                 rule.skipOption = CategorySkipOption.AutoSkip;
+                break;
+            case "delayed skip": // D!EMONIC
+                rule.skipOption = CategorySkipOption.DelayedAutoSkip;
                 break;
             default:
             // Ignore, should have already errored
@@ -881,6 +884,9 @@ export function configToText(config: AdvancedSkipRule[]): string {
                 break;
             case CategorySkipOption.AutoSkip:
                 result += "\nAuto Skip";
+                break;
+            case CategorySkipOption.DelayedAutoSkip: // D!EMONIC
+                result += "\nDelayed Skip";
                 break;
             default:
                 return null; // Invalid skip option

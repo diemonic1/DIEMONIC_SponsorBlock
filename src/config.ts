@@ -4,6 +4,7 @@ import { Category, CategorySelection, CategorySkipOption, NoticeVisibilityMode, 
 import { Keybind, keybindEquals, ProtoConfig } from "../maze-utils/src/config";
 import type { HashedValue } from "../maze-utils/src/hash";
 import { AdvancedSkipCheck, AdvancedSkipPredicate, AdvancedSkipRule, Permission, PredicateOperator } from "./utils/skipRule.type";
+import { migrateDiemonicConfig } from "./diemonic/configMigration";
 
 interface SBConfig {
     userID: string;
@@ -190,6 +191,8 @@ class ConfigClass extends ProtoConfig<SBConfig, SBStorage> {
 }
 
 function migrateOldSyncFormats(config: SBConfig, local: SBStorage) {
+    migrateDiemonicConfig(config, local); // D!EMONIC
+
     if (local["skipRules"] && local["skipRules"].length !== 0 && local["skipRules"][0]["rules"]) {
         const output: AdvancedSkipRule[] = [];
 
@@ -469,10 +472,10 @@ const syncDefaults = {
 
     categorySelections: [{
         name: "sponsor" as Category,
-        option: CategorySkipOption.ManualSkip
+        option: CategorySkipOption.DelayedAutoSkip // D!EMONIC
     }, {
         name: "selfpromo" as Category,
-        option: CategorySkipOption.ManualSkip
+        option: CategorySkipOption.DelayedAutoSkip // D!EMONIC
     }, {
         name: "poi_highlight" as Category,
         option: CategorySkipOption.ShowOverlay
