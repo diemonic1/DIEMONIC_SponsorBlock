@@ -1168,13 +1168,14 @@ function clearWaitingTime(): void {
 function setupSkipButtonControlBar() {
     if (!skipButtonControlBar) {
         skipButtonControlBar = new SkipButtonControlBar({
-            skip: (segment) => skipToTime({
-                v: getVideo(),
-                skipTime: segment.segment,
-                skippingSegments: [segment],
-                openNotice: true,
-                forceAutoSkip: true
-            }),
+            skip: (segment) => skipToTime2({
+                                    v: getVideo(),
+                                    skipTime: segment.segment,
+                                    skippingSegments: [segment],
+                                    openNotice: true,
+                                    forceAutoSkip: true
+                                }
+                            ),
             selectSegment,
             onMobileYouTube: isOnMobileYouTube(),
             onYTTV: isOnYTTV(),
@@ -1751,9 +1752,155 @@ function sendTelemetryAndCount(skippingSegments: SponsorTime[], secondsSkipped: 
     }
 }
 
-//skip from the start time to the end time for a certain index sponsor time
+const TIME_SKIP_SECONDS = 5;
+const ONE_SECOND_DURATION_MS = 200;
+const timePreSkip = 2; // секунды - перемотает видео на момент на n секунд раньше, чем показано в БД
+
+var backNormalColor = "rgb(0 0 0 / 60%)";
+var backPointColor = "rgb(33 33 33 / 90%)";
+var borderNormalColor = "rgb(110 110 110)";
+var borderPointColor = "rgb(221 28 28)";
+var canSkip = false;
+
+function ColorLog(msg) {
+  console.log("%c🚫[D!EMONIC Sponsor Block] " + msg, 'background: #464646b9; color: rgb(255, 46, 143)');
+}
+
 function skipToTime({v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime}: SkipToTimeParams): void {
+    if (skipTime[0] == skipTime[1]) return;
+    
+    if (document.readyState && document.URL.includes("watch")){
+        canSkip = true;
+        MyDelay({ v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime });
+        setTimeout(() => {
+            var standartButton = document.querySelectorAll(".sponsorSkipObject.sponsorSkipNoticeButton")[0] as HTMLElement;
+            //var standartButtonID = document.getElementById("sponsorSkipUnskipButtonundefinedf065615b847eb8ae013f130339733e72107cd1983358216912bb312f586d75fc70");
+            standartButton.onclick = () => {
+                DisableMySkip();
+            };
+        }, TIME_SKIP_SECONDS * ONE_SECOND_DURATION_MS);
+    }
+    
+    skipToTime2({ v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime });
+}
+
+function MyDelay({v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime}: SkipToTimeParams, MY_INDEX = TIME_SKIP_SECONDS): void {
+    if (skipTime[0] == skipTime[1]) return;
+
+    const video = document.querySelector('video');
+    if (!video || video.duration <= 0 || video.currentTime < 1) {
+        ColorLog('Пропуск рекламы приостановлен, т.к. видео не найдено');
+        setTimeout(() => {
+            if (canSkip) {
+                MyDelay({ v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime }, MY_INDEX);
+            }
+        }, 10);
+        return;
+    }
+
+    if ((skipTime[0] - 1 <= video.currentTime && video.currentTime <= skipTime[1] + 1) == false) {
+        ColorLog('Отмена пропуска рекламы, т.к. видео уже перемоталось или пользователь перемотал его вручную:');
+        ColorLog("skipTime 0 (-1): " + (skipTime[0] - 1).toString());
+        ColorLog("video.currentTime: " + video.currentTime);
+        ColorLog("skipTime 1 (+1): " + (skipTime[1] + 1).toString());
+        DisableMySkip();
+        return;
+    }
+
+    if (!canSkip)
+        return;
+
+    ColorLog('Скипаем видео');
+
+    if (MY_INDEX <= 0){
+        DisableMySkip();
+        ColorLog('ПРОПУСТИЛИ РЕКЛАМУ!');
+
+        if (v.loop && getVideoDuration() > 1 && skipTime[1] >= getVideoDuration() - 1) {
+            setCurrentTime(0);
+        } else if (getVideoDuration() > 1 && skipTime[1] >= getVideoDuration()
+                && (navigator.vendor === "Apple Computer, Inc." || isPlayingPlaylist())) {
+            // MacOS will loop otherwise #1027
+            // Sometimes playlists loop too #1804
+            setCurrentTime(getVideoDuration() - 0.001);
+        } else if (getVideoDuration() > 1 && Math.abs(skipTime[1] - getVideoDuration()) < endTimeSkipBuffer
+            && isFirefoxOrSafari() && !isSafari()) {
+            setCurrentTime(getVideoDuration());
+        } else {
+            if (inMuteSegment(skipTime[1], true)) {
+                // Make sure not to mute if skipping into a mute segment
+                v.muted = true;
+                videoMuted = true;
+            }
+
+            setCurrentTime(skipTime[1]);
+        }
+    }
+    else{
+        var e1 = document.getElementById("MYe1");
+        
+        if (e1 == null){
+            e1 = document.createElement("div");
+            e1.id = "MYe1";
+            e1.style.color = "#ffffff";
+            e1.style.position = "absolute";
+            e1.style.height = "90px";
+            e1.style.width = "76px";
+            e1.style.bottom = "25px";
+            e1.style.right = "25px";
+            e1.style.fontSize = "79px";
+            e1.style.backgroundColor = backNormalColor;
+            e1.style.textAlign = "center";
+            e1.style.cursor = "pointer";
+            e1.style.border = "2px solid " + borderNormalColor;
+            e1.style.zIndex = "1000";
+            e1.style.borderRadius = "18px";
+            e1.title = "Отменить пропуск рекламы";
+            e1.onclick = () => {
+                DisableMySkip();
+            };
+            e1.onmouseenter = () => {
+                e1.style.backgroundColor = backPointColor;
+                e1.style.scale = "1.1";
+                e1.style.border = "2px solid " + borderPointColor;
+            };
+            e1.onmouseout = () => {
+                e1.style.backgroundColor = backNormalColor;
+                e1.style.scale = "1";
+                e1.style.border = "2px solid " + borderNormalColor;
+            };
+
+            document.body.appendChild(e1);
+        }
+        e1.innerHTML = MY_INDEX.toString();
+        ColorLog('ОСТАЛОСЬ ЖДАТЬ СКИПА РЕКЛАМЫ: ' + MY_INDEX);
+        setTimeout(() => {
+            if (canSkip)
+                MyDelay({ v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime }, MY_INDEX - 1);
+        }, TIME_SKIP_SECONDS * ONE_SECOND_DURATION_MS);
+    }
+}
+
+function DisableMySkip(){
+    ColorLog("Удаление кнопки пропуска рекламы");
+    canSkip = false;
+    var element = document.getElementById("MYe1");
+
+    if (element)
+        element.remove();
+}
+
+//skip from the start time to the end time for a certain index sponsor time
+function skipToTime2({v, skipTime, skippingSegments, openNotice, forceAutoSkip, unskipTime}: SkipToTimeParams): void {
     if (Config.config.disableSkipping) return;
+    
+    ColorLog("skipTime 0: " + skipTime[0]);
+    ColorLog("skipTime 1 normal: " + skipTime[1]);
+    if (skipTime[1] - timePreSkip > skipTime[0])
+    {
+        skipTime[1] = skipTime[1] - timePreSkip;
+    }
+    ColorLog("skipTime 1 with timePreSkip: " + skipTime[1]);
 
     // There will only be one submission if it is manual skip
     const autoSkip: boolean = forceAutoSkip || shouldAutoSkip(skippingSegments[0]);

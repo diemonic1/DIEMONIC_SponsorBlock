@@ -388,7 +388,7 @@ const syncDefaults = {
     muteSegments: true,
     fullVideoSegments: true,
     fullVideoLabelsOnThumbnails: true,
-    manualSkipOnFullVideo: false,
+    manualSkipOnFullVideo: true,
     trackViewCount: true,
     trackViewCountInPrivate: true,
     trackDownvotes: true,
@@ -396,18 +396,18 @@ const syncDefaults = {
     dontShowNotice: false,
     showUpcomingNotice: false,
     noticeVisibilityMode: NoticeVisibilityMode.FadedForAutoSkip,
-    hideVideoPlayerControls: false,
-    hideInfoButtonPlayerControls: false,
-    hideDeleteButtonPlayerControls: false,
-    hideUploadButtonPlayerControls: false,
-    hideSkipButtonPlayerControls: false,
+    hideVideoPlayerControls: true,
+    hideInfoButtonPlayerControls: true,
+    hideDeleteButtonPlayerControls: true,
+    hideUploadButtonPlayerControls: true,
+    hideSkipButtonPlayerControls: true,
     hideDiscordLaunches: 0,
     hideDiscordLink: false,
     invidiousInstances: [],
     supportInvidious: false,
     serverAddress: CompileConfig.serverAddress,
-    minDuration: 0,
-    skipNoticeDuration: 4,
+    minDuration: 5,
+    skipNoticeDuration: 2,
     audioNotificationOnSkip: false,
     checkForUnlistedVideos: false,
     testingServer: false,
@@ -451,7 +451,7 @@ const syncDefaults = {
      * Don't forget to add the new keybind to the checks in "KeybindDialogComponent.isKeybindAvailable()" and in "migrateOldFormats()"!
      *      TODO: Find a way to skip having to update these checks. Maybe storing keybinds in a Map?
      */
-    skipKeybind: { key: "Enter" },
+    skipKeybind: { key: "s", alt: true, shift: true },
     skipToHighlightKeybind: { key: "Enter", ctrl: true },
     startSponsorKeybind: { key: ";" },
     submitKeybind: { key: "'" },
@@ -465,13 +465,16 @@ const syncDefaults = {
 
     categorySelections: [{
         name: "sponsor" as Category,
-        option: CategorySkipOption.AutoSkip
-    }, {
-        name: "poi_highlight" as Category,
         option: CategorySkipOption.ManualSkip
     }, {
-        name: "exclusive_access" as Category,
+        name: "selfpromo" as Category,
+        option: CategorySkipOption.ManualSkip
+    }, {
+        name: "poi_highlight" as Category,
         option: CategorySkipOption.ShowOverlay
+    }, {
+        name: "exclusive_access" as Category,
+        option: CategorySkipOption.Disabled
     }, {
         name: "chapter" as Category,
         option: CategorySkipOption.ShowOverlay
@@ -498,19 +501,19 @@ const syncDefaults = {
             opacity: "0.7"
         },
         "sponsor": {
-            color: "#00d400",
-            opacity: "0.7"
-        },
-        "preview-sponsor": {
-            color: "#007800",
-            opacity: "0.7"
-        },
-        "selfpromo": {
             color: "#ffff00",
             opacity: "0.7"
         },
-        "preview-selfpromo": {
+        "preview-sponsor": {
             color: "#bfbf35",
+            opacity: "0.7"
+        },
+        "selfpromo": {
+            color: "#00d400",
+            opacity: "0.7"
+        },
+        "preview-selfpromo": {
+            color: "#007800",
             opacity: "0.7"
         },
         "exclusive_access": {
