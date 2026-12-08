@@ -4,7 +4,6 @@ import { SponsorTime, BackgroundScriptContainer, Registration, VideoID, SponsorH
 import { getHash, HashedValue } from "../maze-utils/src/hash";
 import { waitFor } from "../maze-utils/src";
 import { findValidElementFromSelector } from "../maze-utils/src/dom";
-import { isSafari } from "../maze-utils/src/config";
 import { asyncRequestToServer } from "./utils/requests";
 import { FetchResponse, logRequest } from "../maze-utils/src/background-request-proxy";
 import { formatJSErrorMessage, getLongErrorMessage } from "../maze-utils/src/formating";
@@ -49,9 +48,6 @@ export default class Utils {
      */
     setupExtraSitePermissions(callback: (granted: boolean) => void): void {
         const permissions = [];
-        if (isSafari()) {
-            permissions.push("webNavigation");
-        }
 
         chrome.permissions.request({
             origins: this.getPermissionRegex(),
@@ -135,9 +131,6 @@ export default class Utils {
     containsInvidiousPermission(): Promise<boolean> {
         return new Promise((resolve) => {
             const permissions = [];
-            if (isSafari()) {
-                permissions.push("webNavigation");
-            }
 
             chrome.permissions.contains({
                 origins: this.getPermissionRegex(),
