@@ -170,6 +170,7 @@ interface SBStorage {
     channelSkipProfileIDs: Record<string, ConfigurationID>;
     skipProfileTemp: { time: number; configID: ConfigurationID } | null;
     skipProfiles: Record<ConfigurationID, CustomConfiguration>;
+    diemonicChannelNames: Record<string, string>; // D!EMONIC: channel names for the profile settings
 
     skipRules: AdvancedSkipRule[];
 }
@@ -608,7 +609,8 @@ const localDefaults = {
 
     channelSkipProfileIDs: {},
     skipProfiles: {},
-    skipProfileTemp: null
+    skipProfileTemp: null,
+    diemonicChannelNames: {} // D!EMONIC
 };
 
 const Config = new ConfigClass(syncDefaults, localDefaults, migrateOldSyncFormats);

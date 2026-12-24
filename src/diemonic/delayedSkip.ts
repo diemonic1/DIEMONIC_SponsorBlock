@@ -40,7 +40,7 @@ export interface DelayedSkipState {
 
 type Listener = (state: DelayedSkipState | null) => void;
 
-let activeCountdown: { segmentUUID: string; cancel: () => void } | null = null;
+let activeCountdown: { segmentUUID: string; segment: SponsorTime; cancel: () => void } | null = null;
 let currentState: DelayedSkipState | null = null;
 const listeners = new Set<Listener>();
 
@@ -119,6 +119,18 @@ export function cancelDelayedSkipForSegments(segments: SponsorTime[], reason?: s
 }
 
 /**
+ * Отменяет отсчёт, если после смены правил (стал известен канал, изменился профиль) пропускать сегмент больше не нужно.
+ * @returns сегмент, отсчёт которого отменён
+ */
+export function cancelOutdatedDelayedSkip(stillNeeded: (segment: SponsorTime) => boolean): SponsorTime | null {
+    if (!activeCountdown || stillNeeded(activeCountdown.segment)) return null;
+
+    const segment = activeCountdown.segment;
+    cancelDelayedSkip("изменились правила пропуска");
+    return segment;
+}
+
+/**
  * Запускает отсчёт для сегмента. Предыдущий отсчёт (если был) отменяется.
  * @param onSkip вызывается, когда отсчёт закончился и видео всё ещё внутри сегмента
  */
@@ -169,6 +181,7 @@ export function startDelayedSkip(video: HTMLVideoElement, segment: SponsorTime, 
     const timer = window.setInterval(tick, TICK_INTERVAL_MS);
     activeCountdown = {
         segmentUUID: segment.UUID,
+        segment,
         cancel: () => window.clearInterval(timer)
     };
 

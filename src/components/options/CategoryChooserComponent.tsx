@@ -6,6 +6,7 @@ import { CategorySkipOptionsComponent, ExtraOptionComponent, ToggleOption } from
 import { SelectOptionComponent } from "./SelectOptionComponent";
 import Config, { ConfigurationID, CustomConfiguration } from "../../config";
 import { generateUserID } from "../../../maze-utils/src/setup";
+import { ProfileChannelsComponent } from "../../diemonic/ProfileChannelsComponent"; // D!EMONIC
 
 let forceUpdateSkipProfilesTimeout: NodeJS.Timeout | null = null;
 let forceUpdateSkipProfileIDsTimeout: NodeJS.Timeout | null = null;
@@ -13,7 +14,6 @@ let forceUpdateSkipProfileIDsTimeout: NodeJS.Timeout | null = null;
 export function CategoryChooserComponent() {
     const [configurations, setConfigurations] = React.useState(Config.local!.skipProfiles);
     const [selectedConfigurationID, setSelectedConfigurationID] = React.useState<ConfigurationID | null>(null);
-    const [channelListText, setChannelListText] = React.useState("");
 
     const [configurationName, setConfigurationName] = React.useState("");
     const [selections, setSelections] = React.useState<CategorySelection[]>([]);
@@ -21,7 +21,6 @@ export function CategoryChooserComponent() {
     React.useEffect(() => {
         setConfigurationName(getConfigurationValue(selectedConfigurationID, "name", ""));
 
-        updateChannelList(setChannelListText, selectedConfigurationID!);
         setSelections(getConfigurationValue<CategorySelection[]>(selectedConfigurationID, "categorySelections"));
 
         if (selectedConfigurationID === null) {
@@ -54,8 +53,6 @@ export function CategoryChooserComponent() {
         forceUpdateConfigurations();
         setConfigurations(Config.local!.skipProfiles);
         setSelectedConfigurationID(newID as ConfigurationID);
-
-        updateChannelList(setChannelListText, newID as ConfigurationID);
     };
     React.useEffect(() => {
         if (window.location.hash === "#newProfile") {
@@ -72,7 +69,6 @@ export function CategoryChooserComponent() {
                         if (value === "null") value = null;
 
                         setSelectedConfigurationID(value as ConfigurationID);
-                        updateChannelList(setChannelListText, value as ConfigurationID);
                     }}
                     value={selectedConfigurationID!}
                     options={[{
@@ -109,36 +105,9 @@ export function CategoryChooserComponent() {
                             setConfigurations(Config.local!.skipProfiles);
                         }}/>
 
-                    <div>
-                        {chrome.i18n.getMessage("ChannelListInstructionsSB")}
-                    </div>
-                
-                    <textarea 
-                        className="option-text-box" 
-                        rows={10} 
-                        value={channelListText}
-                        onChange={(e) => {
-                            const newText = e.target.value;
-                            setChannelListText(newText);
+                    {/* D!EMONIC: channel list instead of the upstream textarea */}
+                    <ProfileChannelsComponent configID={selectedConfigurationID}/>
 
-                            const channels = newText.split("\n").map((channel) => channel.trim()).filter((channel) => channel !== "");
-                            if (channels.length > 0) {
-                                for (const [channelID, id] of Object.entries(Config.local!.channelSkipProfileIDs)) {
-                                    if (id === selectedConfigurationID) {
-                                        if (!channels.includes(channelID)) {
-                                            delete Config.local!.channelSkipProfileIDs[channelID];
-                                        }
-                                    }
-                                }
-
-                                for (const channel of channels) {
-                                    Config.local!.channelSkipProfileIDs[channel] = selectedConfigurationID;
-                                }
-                            }
-
-                            forceUpdateConfigurationIDs();
-                        }}/>
-                    
                     <div 
                         className="option-button trigger-button"
                         onClick={() => {
@@ -269,12 +238,6 @@ function forceUpdateConfigurationIDs() {
     forceUpdateSkipProfileIDsTimeout = setTimeout(() => {
         Config.forceLocalUpdate("channelSkipProfileIDs");
     }, 50);
-}
-
-function updateChannelList(setChannelListText: (value: string) => void, selectedConfigurationID: ConfigurationID) {
-    setChannelListText(Object.entries(Config.local!.channelSkipProfileIDs)
-        .filter(([, id]) => id === selectedConfigurationID)
-        .map(([channelID]) => channelID).join("\n"))
 }
 
 function getConfig(selectedConfigurationID: ConfigurationID | null) {

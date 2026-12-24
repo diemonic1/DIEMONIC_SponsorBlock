@@ -908,3 +908,60 @@ svg {
     font-weight: bold;
     color: rgb(255, 46, 143);
 }
+
+/* D!EMONIC: channel list of a skip profile */
+.diemonicChannelAdd {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.configurationInfo .diemonicChannelAdd .option-text-box {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+}
+
+.diemonicChannelAdd .option-button {
+    border: none;
+}
+
+.diemonicChannelMessage:not(:empty) {
+    margin-top: 8px;
+    font-size: 14px;
+}
+
+.diemonicChannels .small-description {
+    margin-top: 8px;
+}
+
+.diemonicChannels ul {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.diemonicChannels li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.diemonicChannels li > :first-child {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.diemonicChannels li button {
+    padding: 2px 10px;
+    border: none;
+    background: none;
+    color: inherit;
+    font-size: 20px;
+    cursor: pointer;
+}

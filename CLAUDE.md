@@ -22,7 +22,7 @@ git merge master                # разрешить конфликты (см. �
 git submodule update --init --recursive
 CHROMEDRIVER_SKIP_DOWNLOAD=true npm ci   # PowerShell: $env:CHROMEDRIVER_SKIP_DOWNLOAD="true"; npm ci
 npm run build                   # результат в dist/
-npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts
+npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts test/diemonicChannelResolver.test.ts
 ```
 
 - `CHROMEDRIVER_SKIP_DOWNLOAD=true` обязателен: chromedriver (нужен только для selenium-тестов) скачивается
@@ -35,6 +35,14 @@ npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts
 
 ### Типичные конфликты
 
+- `tsconfig.json` — в `types` апстрим оставил только `node` и `chrome`; у нас добавлены `firefox-webext-browser` (иначе
+  `Cannot find name 'browser'`) и `jest` (иначе тесты падают на `Cannot find name 'it'`). При конфликте сохранить оба.
+- Ошибки `'Timer' is not assignable to parameter of type ... Timeout` — апстрим подтянул `@types/node` 26 при TypeScript 4.9.
+  Лечится нашим `src/diemonic/nodeTimers.d.ts`. `package.json` и `package-lock.json` ради этого не менять. Когда апстрим
+  исправит типы у себя, файл удалить (проверка: удалить и запустить `npm run build`).
+- `src/components/options/CategoryChooserComponent.tsx` — текстовое поле со списком каналов заменено на
+  `ProfileChannelsComponent` (см. п. 7), вместе с ним удалены `channelListText` и `updateChannelList()`. Если апстрим
+  изменил это поле, оставить наш компонент; если поменял формат `channelSkipProfileIDs` — адаптировать компонент.
 - `README.md` — всегда оставлять нашу версию: `git checkout --ours README.md`.
 - Места с комментарием `// D!EMONIC` в файлах апстрима — сохранить нашу вставку, адаптировав под новый код апстрима.
 - Если апстрим добавил новый `case`/проверку по `CategorySkipOption` (`grep -rn "CategorySkipOption\." src`),
@@ -77,7 +85,7 @@ SponsorBlock показывает обычное уведомление ручн
 гасит такой вызов, иначе отсчёт/уведомление на мгновение появлялись заново.
 
 - `src/diemonic/delayedSkip.ts` — вся логика отсчёта, константы (длительность, `PRE_SKIP_SECONDS`), подписка
-  на состояние (`subscribeDelayedSkip`), `cancelDelayedSkipForSegments`, `isInSkippedTail`, `progressToAngle`.
+  на состояние (`subscribeDelayedSkip`), `cancelDelayedSkipForSegments`, `cancelOutdatedDelayedSkip`, `isInSkippedTail`, `progressToAngle`.
 - `src/diemonic/categories.ts` — для каких категорий доступен вариант (не для `poi_*`, `chapter`, `exclusive_access`).
 - `src/diemonic/configMigration.ts` — одноразовая миграция: у старых установок `ManualSkip` → `DelayedAutoSkip`
   (раньше отсчёт работал для всех «ручных» категорий). Флаг в sync-хранилище: `diemonicDelayedSkipMigrated`.
@@ -87,7 +95,8 @@ SponsorBlock показывает обычное уведомление ручн
     больше `ShowOverlay`, т.к. код апстрима сравнивает `option > ShowOverlay`).
   - `src/content.ts` — импорт; в `skipToTime()` проверка `isInSkippedTail`, запуск отсчёта и сдвиг конца пропуска (`withPreSkipOffset`);
     `shouldDelayedAutoSkip()` рядом с `shouldSkip()`; `cancelDelayedSkip()` в `resetValues()`;
-    в `startSponsorSchedule` `DelayedAutoSkip` обрабатывается как `ManualSkip`.
+    в `startSponsorSchedule` `DelayedAutoSkip` обрабатывается как `ManualSkip`;
+    в начале `channelIDChange()` — отмена устаревшего отсчёта (см. п. 7).
   - `src/config.ts` — вызов `migrateDiemonicConfig()` в начале `migrateOldSyncFormats()`.
   - `src/components/options/CategorySkipOptionsComponent.tsx` — пункт `delayedAutoSkip` в выпадающем списке.
   - `src/utils/skipRule.ts` — ключевое слово `Delayed Skip` в расширенных правилах пропуска.
@@ -120,7 +129,7 @@ SponsorBlock показывает обычное уведомление ручн
 - Проверка после сборки: `dist/_locales/*/messages.json` → `fullName` = «D!EMONIC | SponsorBlock для YouTube».
 - `short_name` в `manifest/manifest.json` не менялся (там остаётся «SponsorBlock»).
 
-Новые строки интерфейса (`delayedAutoSkip`, `diemonicCancelDelayedSkip`, `diemonicModification`) тоже добавлять
+Новые строки интерфейса (`delayedAutoSkip`, все ключи `diemonic*`) тоже добавлять
 в `diemonic/locales.json`, а не в сабмодуль.
 
 ### 5. Пометка «Модификация от D!EMONIC» на странице настроек
@@ -132,3 +141,24 @@ SponsorBlock показывает обычное уведомление ручн
 ### 6. README.md
 
 Заменён на короткое описание модификации и инструкцию по установке.
+
+### 7. Каналы в профилях пропуска (страница настроек)
+
+Профили («конфигурации») и привязка к каналам — механизм апстрима (`skipProfiles`, `channelSkipProfileIDs`,
+`src/utils/skipProfiles.ts`), его логику мы не меняли. Наше — удобный список каналов в настройках профиля вместо текстового
+поля: добавление по ссылке на канал или видео, `@handle`, ID или точному названию; показ названий, удаление крестиком.
+Пример: чтобы самореклама на отдельных каналах только показывалась на полосе прогресса, в профиле выбрать для неё
+«Показывать в полосе прокрутки» и добавить каналы. В окно расширения и на страницу видео ничего своего не добавляем —
+решение пользователя.
+
+- `src/diemonic/ProfileChannelsComponent.tsx` — список; подключён в `CategoryChooserComponent.tsx`. Канал может быть только
+  в одном профиле: при добавлении в другой он переносится, об этом выводится сообщение.
+- `src/diemonic/channelResolver.ts` — разбор ввода (`parseChannelInput`, тест `test/diemonicChannelResolver.test.ts`) и
+  получение ID и названия со страницы канала (`link[rel=canonical]`, `og:title`; для видео — через `oembed`). Если каналы
+  перестали находиться, вероятно, YouTube поменял эти теги.
+- `src/config.ts` — `diemonicChannelNames` в `SBStorage` и `localDefaults`: названия каналов только для показа.
+  Для каналов, добавленных из окна расширения, там пусто, и название подгружается при открытии профиля.
+- `src/content.ts`, `channelIDChange()` — если отсчёт начался раньше, чем стал известен канал (или профиль поменяли во время
+  отсчёта), `cancelOutdatedDelayedSkip()` отменяет его, а уведомление закрывается. При мгновенном «Автоматическом
+  пропуске» сегмент в начале видео всё равно может пропуститься: от этого есть настройка апстрима `forceChannelCheck`.
+- `public/options/options.css` — стили `.diemonicChannel*` в конце файла.

@@ -6,16 +6,37 @@
     "en": {
         "delayedAutoSkip": "Auto skip with delay",
         "diemonicCancelDelayedSkip": "Cancel skip",
-        "diemonicModification": "Modified by D!EMONIC"
+        "diemonicModification": "Modified by D!EMONIC",
+        "diemonicProfileChannels": "Channels using this profile",
+        "diemonicChannelPlaceholder": "Link to a channel or its video, @handle or ID",
+        "diemonicAddChannel": "Add",
+        "diemonicRemoveChannel": "Remove channel",
+        "diemonicNoChannels": "No channels yet. The profile applies only to channels added here.",
+        "diemonicChannelNotFound": "Channel not found. Check the link or try again later.",
+        "diemonicChannelMoved": "Channel moved here from profile:"
     },
     "ru": {
         "delayedAutoSkip": "Автопропуск с задержкой",
         "diemonicCancelDelayedSkip": "Отменить пропуск",
-        "diemonicModification": "Модификация от D!EMONIC"
+        "diemonicModification": "Модификация от D!EMONIC",
+        "diemonicProfileChannels": "Каналы с этим профилем",
+        "diemonicChannelPlaceholder": "Ссылка на канал или его видео, @имя или ID",
+        "diemonicAddChannel": "Добавить",
+        "diemonicRemoveChannel": "Убрать канал",
+        "diemonicNoChannels": "Каналов пока нет. Профиль действует только на добавленных каналах.",
+        "diemonicChannelNotFound": "Канал не найден. Проверьте ссылку или попробуйте позже.",
+        "diemonicChannelMoved": "Канал перенесён сюда из профиля:"
     },
     "uk": {
         "delayedAutoSkip": "Автопропуск із затримкою",
         "diemonicCancelDelayedSkip": "Скасувати пропуск",
-        "diemonicModification": "Модифікація від D!EMONIC"
+        "diemonicModification": "Модифікація від D!EMONIC",
+        "diemonicProfileChannels": "Канали з цим профілем",
+        "diemonicChannelPlaceholder": "Посилання на канал або його відео, @ім'я чи ID",
+        "diemonicAddChannel": "Додати",
+        "diemonicRemoveChannel": "Прибрати канал",
+        "diemonicNoChannels": "Каналів поки немає. Профіль діє лише на доданих каналах.",
+        "diemonicChannelNotFound": "Канал не знайдено. Перевірте посилання або спробуйте пізніше.",
+        "diemonicChannelMoved": "Канал перенесено сюди з профілю:"
     }
 }

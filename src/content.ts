@@ -54,7 +54,7 @@ import { getSegmentsForVideo } from "./utils/segmentData";
 import { getCategoryDefaultSelection, getCategorySelection } from "./utils/skipRule";
 import { getSkipProfileBool, getSkipProfileIDForTab, hideTooShortSegments, setCurrentTabSkipProfile } from "./utils/skipProfiles";
 import { FetchResponse, logRequest } from "../maze-utils/src/background-request-proxy";
-import { cancelDelayedSkip, isDelayedAutoSkipSegment, isInSkippedTail, startDelayedSkip, withPreSkipOffset } from "./diemonic/delayedSkip";
+import { cancelDelayedSkip, cancelOutdatedDelayedSkip, isDelayedAutoSkipSegment, isInSkippedTail, startDelayedSkip, withPreSkipOffset } from "./diemonic/delayedSkip";
 
 cleanPage();
 
@@ -1489,6 +1489,14 @@ function updateCategoryPill() {
 
 //checks if this channel is whitelisted, should be done only after the channelID has been loaded
 async function channelIDChange() {
+    // D!EMONIC: the countdown may have started before the channel (and its skip profile) was known
+    const outdatedSegment = cancelOutdatedDelayedSkip((segment) => shouldDelayedAutoSkip(segment) || shouldAutoSkip(segment));
+    if (outdatedSegment && !shouldSkip(outdatedSegment)) {
+        for (const notice of [...skipNotices]) {
+            if (notice.segments.some((s) => s.UUID === outdatedSegment.UUID)) notice.close();
+        }
+    }
+
     // check if the start of segments were missed
     if (Config.config.forceChannelCheck && sponsorTimes?.length > 0) startSkipScheduleCheckingForStartSponsors();
 
