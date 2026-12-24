@@ -9,7 +9,7 @@
         "outDir": "dist/js",
         "noEmitOnError": false,
         "strictNullChecks": false,
-        "types": ["node", "chrome"],
+        "types": ["node", "chrome", "firefox-webext-browser", "jest"],
         "typeRoots": [ "node_modules/@types" ],
         "resolveJsonModule": true,
         "jsx": "react",
