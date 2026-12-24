@@ -1,30 +1,77 @@
 # D!EMONIC SponsorBlock — инструкция для агента
 
-Это **не форк**, а локальная модификация расширения [ajayyy/SponsorBlock](https://github.com/ajayyy/SponsorBlock).
+Это форк [diemonic1/DIEMONIC_SponsorBlock](https://github.com/diemonic1/DIEMONIC_SponsorBlock) расширения
+[ajayyy/SponsorBlock](https://github.com/ajayyy/SponsorBlock) (дальше — «апстрим»). Форк публичный: в коммиты и в этот
+файл не должны попадать секреты и личные данные.
 
-## Ветки
+## Удалённые репозитории и ветки
+
+| Remote | Что это | Правила |
+|---|---|---|
+| `origin` | Форк пользователя | Пушить только сюда. |
+| `upstream` | Репозиторий ajayyy | Только `fetch`. **Никогда не пушить** (адрес для push специально `DISABLED`). |
 
 | Ветка | Что это | Правила |
 |---|---|---|
-| `master` | Чистое зеркало `origin/master` (апстрим ajayyy) | Ничего не коммитить. Обновлять только `git pull --ff-only`. |
-| `diemonic` | Правки D!EMONIC поверх апстрима | Только локальная. **Никогда не пушить**, upstream не настраивать. |
+| `master` | Чистая копия `upstream/master` | **Своих коммитов не делать.** Меняется только синком (см. ниже). |
+| `diemonic-fork` | Все правки D!EMONIC поверх апстрима | Вся работа идёт здесь. Обновления апстрима вливаются сюда из `master`. |
 
-`origin` указывает на чужой репозиторий — пушить туда нельзя ни одну ветку.
+- Не использовать `push --force` и не нажимать «Discard commits» в «Sync fork» на GitHub: это стирает коммиты форка.
+- Коммитить и пушить обычные правки — когда об этом просит пользователь.
+
+### Первая настройка после клонирования
+
+```sh
+git remote add upstream https://github.com/ajayyy/SponsorBlock
+git remote set-url --push upstream DISABLED
+git switch diemonic-fork
+git submodule update --init --recursive
+cp config.json.example config.json       # config.json не хранится в git, без него сборка падает
+```
 
 ## Как влить обновления апстрима
 
+Когда пользователь просит обновиться из основного репозитория, **сначала самому проверить, что `master` форка синхронизирован
+с апстримом, и если нет — самому сделать синк**. Не полагаться на то, что пользователь уже нажал «Sync fork», и не просить его
+об этом: шаги 1–2 делают то же самое через git.
+
 ```sh
+# 0. Подготовка
 git status                      # рабочее дерево должно быть чистым; если нет — спросить пользователя
+git remote -v                   # если нет upstream — см. «Первая настройка»
+
+# 1. Проверка синка
+git fetch upstream master
+git fetch origin
+git rev-list --left-right --count upstream/master...origin/master
+#   "0 0" — синк сделан;  "N 0" — форк отстал на N коммитов, нужен шаг 2;
+#   второе число не 0 — в master попали чужие для апстрима коммиты: остановиться и спросить пользователя
+
+# 2. Синк (локальный master обновить в любом случае, push нужен, если форк отстал)
 git switch master
-git pull --ff-only              # если не fast-forward — остановиться и спросить пользователя
-git switch diemonic
-git merge master                # разрешить конфликты (см. ниже)
+git merge --ff-only upstream/master      # если не fast-forward — остановиться и спросить пользователя
+git push origin master
+git rev-list --left-right --count upstream/master...origin/master   # должно стать "0 0", только потом идти дальше
+
+# 3. Слияние в нашу ветку
+git switch diemonic-fork
+git merge --ff-only origin/diemonic-fork # забрать то, что могло быть отправлено с другого компьютера
+git merge master                         # разрешить конфликты (см. ниже)
 git submodule update --init --recursive
+
+# 4. Сборка и проверка
 CHROMEDRIVER_SKIP_DOWNLOAD=true npm ci   # PowerShell: $env:CHROMEDRIVER_SKIP_DOWNLOAD="true"; npm ci
-npm run build                   # результат в dist/
+npm run build                            # результат в dist/
 npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts test/diemonicChannelResolver.test.ts
+
+# 5. Только если сборка и тесты прошли
+git push origin diemonic-fork
 ```
 
+- Если в шаге 3 `git merge master` ответил `Already up to date`, новых изменений нет: сказать об этом пользователю и закончить.
+- Если сборка или тесты не проходят, ветку не пушить, пока это не исправлено.
+- После слияния сравнить `config.json` с `config.json.example`: апстрим может добавить туда новые категории. Сейчас в
+  `config.json` пользователя нет категории `hook`, которая есть в примере; без его согласия не добавлять.
 - `CHROMEDRIVER_SKIP_DOWNLOAD=true` обязателен: chromedriver (нужен только для selenium-тестов) скачивается
   с storage.googleapis.com, который из региона пользователя отвечает 403, и `npm ci` падает.
 - Сабмодули (`public/_locales`, `maze-utils`) не модифицируются — после мержа просто
@@ -59,7 +106,7 @@ npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts te
 - Если апстрим поменял планирование в `startSponsorSchedule`/`getStartTimes` (например, служебное событие «конец
   сегмента»), проверить, что после автопропуска отсчёт не запускается заново (`isInSkippedTail` в `skipToTime`).
 
-## Что лежит в ветке `diemonic`
+## Что лежит в ветке `diemonic-fork`
 
 Весь наш код помечен комментарием `D!EMONIC` (`grep -rn "D!EMONIC" src webpack public/options public/content.css`).
 Новые файлы — в `src/diemonic/` и `diemonic/`, они апстримом не затрагиваются.
