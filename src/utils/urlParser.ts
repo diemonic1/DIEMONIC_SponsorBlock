@@ -1,6 +1,6 @@
 
 export function getStartTimeFromUrl(url: string): number {
-    const urlParams = new URLSearchParams(url);
+    const urlParams = new URL(url).searchParams;
     const time = urlParams?.get('t') || urlParams?.get('time_continue');
 
     return urlTimeToSeconds(time);
@@ -11,7 +11,7 @@ export function urlTimeToSeconds(time: string): number {
         return 0;
     }
 
-    const re = /(?:(\d{1,3})h)?(?:(\d{1,2})m)?(\d+)s?/;
+    const re = /(?:(\d{1,3})h)?(?:(\d{1,2})m)?(?:(\d+)s?)?/;
     const match = re.exec(time);
 
     if (match) {
