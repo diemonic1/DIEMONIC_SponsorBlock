@@ -1000,3 +1000,58 @@ input::-webkit-inner-spin-button {
 .playerButton.prideTheme:nth-of-type(5) {
 	filter: sepia(100) saturate(100) invert() hue-rotate(35deg);
 }
+
+/* D!EMONIC: delayed auto skip countdown inside the skip notice (src/diemonic/delayedSkip.ts) */
+.diemonicDelayedSkip .sponsorSkipNoticeTableContainer {
+	position: relative;
+	border-radius: 8px;
+}
+
+.diemonicSkipRing {
+	position: absolute;
+	inset: 0;
+	padding: 2px;
+	border-radius: inherit;
+	pointer-events: none;
+	background: conic-gradient(#ffffff var(--diemonic-ring-angle, 0deg), rgba(255, 255, 255, 0.15) 0);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.diemonicDelayedSkip .sponsorSkipNoticeLimitWidth {
+	max-width: calc(100% - 85px);
+}
+
+.diemonicDelayedSkip .sponsorSkipNoticeUnskipSection .sponsorSkipNoticeButton {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	line-height: 1.2;
+}
+
+.diemonicSkipLabel {
+	font-size: 15px;
+	font-weight: 500;
+}
+
+.diemonicSkipKeybind {
+	font-size: 10px;
+	color: rgb(150, 150, 150);
+	white-space: nowrap;
+}
+
+.diemonicDelayedSkip .sponsorSkipNotice .sponsorSkipNoticeTimeLeft {
+	font-size: 17px;
+	font-weight: bold;
+	min-width: 12px;
+	justify-content: center;
+	padding: 3px 8px;
+}
+
+.diemonicDelayedSkip .sponsorSkipNoticeCloseButton {
+	height: 22px;
+	width: 22px;
+	padding: 4px;
+	margin-left: 6px;
+}

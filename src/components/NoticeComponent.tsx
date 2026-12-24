@@ -40,6 +40,11 @@ export interface NoticeProps {
     style?: React.CSSProperties;
     biggerCloseButton?: boolean;
     children?: React.ReactNode;
+
+    // D!EMONIC: delayed auto skip countdown shown in the time-left box (null = normal timer)
+    diemonicCountdown?: number | null;
+    // D!EMONIC: extra element inside the notice box (progress border)
+    diemonicOverlay?: React.ReactNode;
 }
 
 interface MouseDownInfo {
@@ -162,6 +167,7 @@ class NoticeComponent extends React.Component<NoticeProps, NoticeState> {
                         + (this.props.fadeIn ? " sponsorSkipNoticeFadeIn" : "")
                         + (this.state.startFaded ? " sponsorSkipNoticeFaded" : "") 
                         + (Config.config.prideTheme ? " prideTheme" : "")}>
+                    {this.props.diemonicOverlay /* D!EMONIC */}
                     <table className={"sponsorSkipObject sponsorSkipNotice"
                                 + (this.props.limitWidth ? " sponsorSkipNoticeLimitWidth" : "")}>
                         <tbody>
@@ -210,7 +216,9 @@ class NoticeComponent extends React.Component<NoticeProps, NoticeState> {
                                                 onClick={() => this.toggleManualPause()}
                                                 className="sponsorSkipObject sponsorSkipNoticeTimeLeft">
 
-                                                {this.getCountdownElements()}
+                                                {this.props.diemonicCountdown != null /* D!EMONIC */
+                                                    ? <span className="diemonicCountdownNumber">{this.props.diemonicCountdown}</span>
+                                                    : this.getCountdownElements()}
 
                                             </span>
                                         ) : ""}
@@ -220,6 +228,7 @@ class NoticeComponent extends React.Component<NoticeProps, NoticeState> {
                                         <img src={chrome.runtime.getURL("icons/close.png")}
                                             className={"sponsorSkipObject sponsorSkipNoticeButton sponsorSkipNoticeCloseButton sponsorSkipNoticeRightButton" 
                                                             + (this.props.biggerCloseButton ? " biggerCloseButton" : "")}
+                                            title={this.props.diemonicCountdown != null ? chrome.i18n.getMessage("diemonicCancelDelayedSkip") : undefined /* D!EMONIC */}
                                             onClick={() => this.close()}>
                                         </img>
                                     </td>

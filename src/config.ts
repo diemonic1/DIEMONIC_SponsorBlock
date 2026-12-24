@@ -394,7 +394,7 @@ const syncDefaults = {
     muteSegments: true,
     fullVideoSegments: true,
     fullVideoLabelsOnThumbnails: true,
-    manualSkipOnFullVideo: true,
+    manualSkipOnFullVideo: false,
     trackViewCount: true,
     trackViewCountInPrivate: true,
     trackDownvotes: true,

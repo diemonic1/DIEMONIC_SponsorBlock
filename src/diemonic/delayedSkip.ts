@@ -3,12 +3,15 @@
  *
  * Для категорий с опцией {@link CategorySkipOption.DelayedAutoSkip} оригинальный SponsorBlock
  * ведёт себя как при ручном пропуске (показывает уведомление с кнопкой «Пропустить»),
- * а этот модуль поверх этого показывает на плеере бейдж с обратным отсчётом.
+ * а этот модуль ведёт обратный отсчёт. Отсчёт отображается прямо в уведомлении
+ * (SkipNoticeComponent подписывается через {@link subscribeDelayedSkip}): цифра в квадратике
+ * справа и белая обводка, которая заполняется по часовой стрелке от верхней середины.
  * Когда отсчёт доходит до нуля, вызывается колбэк, который выполняет обычный пропуск.
  *
  * Отсчёт отменяется, если:
- *  - пользователь кликнул по бейджу;
- *  - видео ушло за пределы сегмента (пользователь перемотал / нажал «Пропустить» в уведомлении);
+ *  - пользователь закрыл уведомление крестиком;
+ *  - пользователь нажал «Пропустить» (пропуск выполняется сразу);
+ *  - видео ушло за пределы сегмента (пользователь перемотал);
  *  - видео-элемент пропал со страницы или сменилось видео ({@link cancelDelayedSkip} из resetValues).
  * Пока видео на паузе, отсчёт не идёт.
  */
@@ -16,24 +19,51 @@
 import { ActionType, CategorySkipOption, SponsorTime } from "../types";
 import { getCategorySelection } from "../utils/skipRule";
 
-/** Сколько «тиков» показывает бейдж (5, 4, 3, 2, 1). */
+/** Сколько «тиков» показывает отсчёт (5, 4, 3, 2, 1). */
 const COUNTDOWN_STEPS = 5;
 /** Длительность одного тика, мс. Полная задержка = COUNTDOWN_STEPS * STEP_DURATION_MS. */
 const STEP_DURATION_MS = 1000;
-/** Как часто проверяем состояние видео, мс. */
-const TICK_INTERVAL_MS = 50;
+/** Как часто проверяем состояние видео и обновляем обводку, мс. */
+const TICK_INTERVAL_MS = 30;
 /** Допуск при проверке, что видео всё ещё внутри сегмента, сек. */
 const RANGE_TOLERANCE_SECONDS = 1;
 /** Перематываем на столько секунд раньше конца сегмента, чтобы не пропустить начало контента. */
-const PRE_SKIP_SECONDS = 2;
+export const PRE_SKIP_SECONDS = 2;
 
-const BADGE_ID = "diemonicDelayedSkipBadge";
-const STYLE_ID = "diemonicDelayedSkipStyle";
+export interface DelayedSkipState {
+    segmentUUID: string;
+    /** Цифра для квадратика: 5, 4, 3, 2, 1. */
+    secondsLeft: number;
+    /** 0..1 — насколько заполнена обводка. */
+    progress: number;
+}
 
-let activeCountdown: { cancel: () => void } | null = null;
+type Listener = (state: DelayedSkipState | null) => void;
+
+let activeCountdown: { segmentUUID: string; cancel: () => void } | null = null;
+let currentState: DelayedSkipState | null = null;
+const listeners = new Set<Listener>();
 
 export function log(message: string): void {
     console.log("%c🚫[D!EMONIC SponsorBlock] " + message, "background: #464646b9; color: rgb(255, 46, 143)");
+}
+
+function setState(state: DelayedSkipState | null): void {
+    currentState = state;
+    for (const listener of [...listeners]) {
+        try {
+            listener(state);
+        } catch (e) {
+            console.error(e);
+        }
+    }
+}
+
+/** Подписка на состояние отсчёта. Слушатель сразу получает текущее состояние. Возвращает функцию отписки. */
+export function subscribeDelayedSkip(listener: Listener): () => void {
+    listeners.add(listener);
+    listener(currentState);
+    return () => listeners.delete(listener);
 }
 
 /** Нужно ли для сегмента запускать отсчёт. Действует только на обычные (не mute/poi/chapter) сегменты. */
@@ -58,12 +88,34 @@ export function withPreSkipOffset(skipTime: number[], segments: SponsorTime[]): 
     return [start, end - PRE_SKIP_SECONDS];
 }
 
+/**
+ * true, если видео уже в «хвосте» сегмента — там, куда мы перематываем (PRE_SKIP_SECONDS до конца),
+ * либо вызов пришёл от служебного события «конец сегмента» (skipTime[0] === конец сегмента).
+ * В этом случае сегмент уже пропущен: отсчёт и уведомление заново показывать не нужно.
+ */
+export function isInSkippedTail(segment: SponsorTime, skipTime: number[], currentTime: number): boolean {
+    const [start, end] = segment.segment;
+    if (skipTime[0] >= end) return true;
+
+    const landing = withPreSkipOffset([start, end], [segment])[1];
+    return landing < end && currentTime >= landing - 0.25;
+}
+
 export function cancelDelayedSkip(reason?: string): void {
     if (!activeCountdown) return;
 
     if (reason) log("Отсчёт отменён: " + reason);
-    activeCountdown.cancel();
+    const countdown = activeCountdown;
     activeCountdown = null;
+    countdown.cancel();
+    setState(null);
+}
+
+/** Отменяет отсчёт, только если он идёт для одного из этих сегментов. */
+export function cancelDelayedSkipForSegments(segments: SponsorTime[], reason?: string): void {
+    if (activeCountdown && segments.some((s) => s?.UUID === activeCountdown.segmentUUID)) {
+        cancelDelayedSkip(reason);
+    }
 }
 
 /**
@@ -79,8 +131,6 @@ export function startDelayedSkip(video: HTMLVideoElement, segment: SponsorTime, 
     const totalMs = COUNTDOWN_STEPS * STEP_DURATION_MS;
     let elapsedMs = 0;
     let lastTick = performance.now();
-
-    const badge = createBadge(video, () => cancelDelayedSkip("пользователь нажал на бейдж"));
 
     const tick = () => {
         const now = performance.now();
@@ -109,76 +159,47 @@ export function startDelayedSkip(video: HTMLVideoElement, segment: SponsorTime, 
             return;
         }
 
-        badge.textContent = String(Math.ceil((totalMs - elapsedMs) / STEP_DURATION_MS));
+        setState({
+            segmentUUID: segment.UUID,
+            secondsLeft: Math.ceil((totalMs - elapsedMs) / STEP_DURATION_MS),
+            progress: elapsedMs / totalMs
+        });
     };
 
     const timer = window.setInterval(tick, TICK_INTERVAL_MS);
     activeCountdown = {
-        cancel: () => {
-            window.clearInterval(timer);
-            badge.remove();
-        }
+        segmentUUID: segment.UUID,
+        cancel: () => window.clearInterval(timer)
     };
 
     log(`Запущен отсчёт для сегмента ${segment.category} [${start.toFixed(1)} - ${end.toFixed(1)}]`);
     tick();
 }
 
-function createBadge(video: HTMLVideoElement, onClick: () => void): HTMLElement {
-    injectStyle();
-    document.getElementById(BADGE_ID)?.remove();
+/**
+ * Угол conic-gradient (в градусах, 0 = верх, по часовой), до которого надо закрасить обводку
+ * прямоугольника w×h, чтобы закрашенная доля периметра (от верхней середины по часовой) была равна progress.
+ * Так обводка заполняется с равномерной скоростью, а не с равномерной угловой.
+ */
+export function progressToAngle(progress: number, w: number, h: number): number {
+    if (progress <= 0) return 0;
+    if (progress >= 1 || !(w > 0) || !(h > 0)) return 360;
 
-    const badge = document.createElement("div");
-    badge.id = BADGE_ID;
-    badge.title = chrome.i18n.getMessage("diemonicCancelDelayedSkip") || "Cancel skip";
-
-    // Не даём клику дойти до плеера (иначе YouTube поставит видео на паузу)
-    for (const eventName of ["mousedown", "mouseup", "pointerdown", "pointerup", "dblclick"]) {
-        badge.addEventListener(eventName, (e) => e.stopPropagation());
+    let d = progress * 2 * (w + h);
+    let x: number, y: number; // относительно центра, y вниз
+    if (d <= w / 2) {
+        x = d; y = -h / 2;
+    } else if ((d -= w / 2) <= h) {
+        x = w / 2; y = -h / 2 + d;
+    } else if ((d -= h) <= w) {
+        x = w / 2 - d; y = h / 2;
+    } else if ((d -= w) <= h) {
+        x = -w / 2; y = h / 2 - d;
+    } else {
+        d -= h;
+        x = -w / 2 + d; y = -h / 2;
     }
-    badge.addEventListener("click", (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        onClick();
-    });
 
-    // Бейдж закреплён в правом нижнем углу окна. В полноэкранном режиме кладём его
-    // внутрь полноэкранного элемента, иначе браузер его не покажет.
-    (document.fullscreenElement ?? document.body).appendChild(badge);
-    return badge;
-}
-
-function injectStyle(): void {
-    if (document.getElementById(STYLE_ID)) return;
-
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = `
-        #${BADGE_ID} {
-            position: fixed;
-            right: 25px;
-            bottom: 25px;
-            width: 76px;
-            height: 90px;
-            line-height: 90px;
-            box-sizing: border-box;
-            font-family: Roboto, Arial, sans-serif;
-            font-size: 79px;
-            color: #ffffff;
-            text-align: center;
-            background-color: rgb(0 0 0 / 60%);
-            border: 2px solid rgb(110 110 110);
-            border-radius: 18px;
-            cursor: pointer;
-            user-select: none;
-            z-index: 2147483647;
-            transition: transform 0.1s, background-color 0.1s, border-color 0.1s;
-        }
-        #${BADGE_ID}:hover {
-            background-color: rgb(33 33 33 / 90%);
-            border-color: rgb(221 28 28);
-            transform: scale(1.1);
-        }
-    `;
-    (document.head ?? document.documentElement).appendChild(style);
+    const angle = Math.atan2(x, -y) * 180 / Math.PI;
+    return angle < 0 ? angle + 360 : angle;
 }

@@ -54,7 +54,7 @@ import { getSegmentsForVideo } from "./utils/segmentData";
 import { getCategoryDefaultSelection, getCategorySelection } from "./utils/skipRule";
 import { getSkipProfileBool, getSkipProfileIDForTab, hideTooShortSegments, setCurrentTabSkipProfile } from "./utils/skipProfiles";
 import { FetchResponse, logRequest } from "../maze-utils/src/background-request-proxy";
-import { cancelDelayedSkip, isDelayedAutoSkipSegment, startDelayedSkip, withPreSkipOffset } from "./diemonic/delayedSkip";
+import { cancelDelayedSkip, isDelayedAutoSkipSegment, isInSkippedTail, startDelayedSkip, withPreSkipOffset } from "./diemonic/delayedSkip";
 
 cleanPage();
 
@@ -1770,6 +1770,10 @@ function skipToTime({v, skipTime, skippingSegments, openNotice, forceAutoSkip, u
 
     // D!EMONIC: delayed auto skip countdown + landing a bit before the segment end
     if (!autoSkip && !isSubmittingSegment && shouldDelayedAutoSkip(skippingSegments[0])) {
+        // Already skipped: we are in the last PRE_SKIP_SECONDS of the segment (or this is the
+        // artificial "segment end" schedule). Don't restart the countdown / reopen the notice.
+        if (isInSkippedTail(skippingSegments[0], skipTime, getCurrentTime())) return;
+
         const originalSkipTime = skipTime;
         startDelayedSkip(v, skippingSegments[0], () => {
             // Replace the "manual skip" notice with the regular "skipped" one (with an unskip button)

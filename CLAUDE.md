@@ -31,7 +31,7 @@ npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts
   `git submodule update`. Если в сабмодуле оказались локальные изменения — это мусор, сбросить их.
 - Не коммитить изменения `package-lock.json`, которые возникают от `npm install` (если `package.json` не менялся).
 - После мержа обязательно проверить, что сборка проходит (ForkTsChecker покажет ошибки типов)
-  и что в `dist/js/content.js` есть строка `diemonicDelayedSkipBadge`.
+  и что в `dist/js/content.js` есть строка `diemonicSkipRing`, а в `dist/content.css` — блок `/* D!EMONIC ... */`.
 
 ### Типичные конфликты
 
@@ -40,33 +40,63 @@ npx jest test/exporter.test.ts test/previewBar.test.ts test/urlParser.test.ts
 - Если апстрим добавил новый `case`/проверку по `CategorySkipOption` (`grep -rn "CategorySkipOption\." src`),
   решить, как там должен вести себя `DelayedAutoSkip`. Правило: для движка SponsorBlock он ведёт себя как
   `ManualSkip` (показывает уведомление, не перематывает сам), перемотку делает наш отсчёт.
+- `src/components/NoticeComponent.tsx`, `src/components/SkipNoticeComponent.tsx` — в них живёт наш вид уведомления
+  с отсчётом (см. п. 1). Если апстрим переписал разметку уведомления (квадратик `sponsorSkipNoticeTimeLeft`,
+  крестик `sponsorSkipNoticeCloseButton`, кнопка `sponsorSkipNoticeUnskipSection`, контейнер
+  `sponsorSkipNoticeTableContainer`), перенести наши вставки на новые места и поправить селекторы в блоке
+  `/* D!EMONIC */` в конце `public/content.css`. Нельзя терять: цифру отсчёта в квадратике, сочетание клавиш
+  второй мелкой серой строкой, большой крестик (= отмена автопропуска), обводку-прогресс, отмену отсчёта в
+  `reskip()` и `closeListener()`.
+- `public/content.css` — наш блок в конце файла; при конфликте оставить и апстрим, и наш блок.
+- Если апстрим поменял планирование в `startSponsorSchedule`/`getStartTimes` (например, служебное событие «конец
+  сегмента»), проверить, что после автопропуска отсчёт не запускается заново (`isInSkippedTail` в `skipToTime`).
 
 ## Что лежит в ветке `diemonic`
 
-Весь наш код помечен комментарием `D!EMONIC` (`grep -rn "D!EMONIC" src webpack public/options`).
+Весь наш код помечен комментарием `D!EMONIC` (`grep -rn "D!EMONIC" src webpack public/options public/content.css`).
 Новые файлы — в `src/diemonic/` и `diemonic/`, они апстримом не затрагиваются.
 
 ### 1. Автопропуск с задержкой (`CategorySkipOption.DelayedAutoSkip`)
 
 Новый вариант в настройках категорий: «Автопропуск с задержкой». Когда начинается сегмент такой категории,
-SponsorBlock показывает обычное уведомление ручного пропуска, а в правом нижнем углу окна (position: fixed,
-в полноэкранном режиме — внутри полноэкранного элемента) появляется бейдж с обратным отсчётом (5 → 1, по 1 с на шаг). По окончании — обычный пропуск (`skipToTime` с
-`forceAutoSkip: true`), уведомление ручного пропуска заменяется уведомлением «пропущено» с кнопкой отмены.
-Отсчёт отменяется кликом по бейджу, перемоткой за пределы сегмента, сменой видео; на паузе не идёт.
+SponsorBlock показывает обычное уведомление ручного пропуска, а наш отсчёт (5 → 1, по 1 с на шаг) отображается
+прямо в нём (отдельного бейджа в углу экрана больше нет):
+- в квадратике справа (где у апстрима «67 с» до конца сегмента) — секунды до автопропуска, шрифт крупнее;
+- кнопка «Пропустить» крупнее, сочетание клавиш — второй строкой, мелким серым шрифтом;
+- крестик большой (на высоту двух строк); клик по крестику закрывает уведомление и **отменяет** автопропуск;
+- клик по «Пропустить» (или сочетание клавиш) пропускает сразу и отменяет отсчёт;
+- вокруг уведомления — обводка, которая за 5 с заполняется белым по часовой стрелке от верхней середины
+  (conic-gradient + маска; угол считается в `progressToAngle`, чтобы скорость по периметру была равномерной).
 
-- `src/diemonic/delayedSkip.ts` — вся логика отсчёта, бейдж, константы (длительность, `PRE_SKIP_SECONDS`).
+По окончании — обычный пропуск (`skipToTime` с `forceAutoSkip: true`), уведомление ручного пропуска заменяется
+уведомлением «пропущено» с кнопкой отмены, которое, как и при обычном автопропуске, исчезает через `skipNoticeDuration`.
+Отсчёт отменяется крестиком, кнопкой «Пропустить», перемоткой за пределы сегмента, сменой видео; на паузе не идёт.
+
+После автопропуска видео стоит за `PRE_SKIP_SECONDS` до конца сегмента, и когда доходит до конца, срабатывает служебное
+событие апстрима «конец сегмента» → снова `skipToTime`. `isInSkippedTail()` в начале нашей вставки в `skipToTime`
+гасит такой вызов, иначе отсчёт/уведомление на мгновение появлялись заново.
+
+- `src/diemonic/delayedSkip.ts` — вся логика отсчёта, константы (длительность, `PRE_SKIP_SECONDS`), подписка
+  на состояние (`subscribeDelayedSkip`), `cancelDelayedSkipForSegments`, `isInSkippedTail`, `progressToAngle`.
 - `src/diemonic/categories.ts` — для каких категорий доступен вариант (не для `poi_*`, `chapter`, `exclusive_access`).
 - `src/diemonic/configMigration.ts` — одноразовая миграция: у старых установок `ManualSkip` → `DelayedAutoSkip`
   (раньше отсчёт работал для всех «ручных» категорий). Флаг в sync-хранилище: `diemonicDelayedSkipMigrated`.
+  Вторая одноразовая миграция (флаг `diemonicFullVideoMigrated`) выключает `manualSkipOnFullVideo` у старых установок.
 - Хуки в файлах апстрима:
   - `src/types.ts` — значение `DelayedAutoSkip` в конце enum `CategorySkipOption` (должно оставаться последним и
     больше `ShowOverlay`, т.к. код апстрима сравнивает `option > ShowOverlay`).
-  - `src/content.ts` — импорт; в `skipToTime()` запуск отсчёта и сдвиг конца пропуска (`withPreSkipOffset`);
+  - `src/content.ts` — импорт; в `skipToTime()` проверка `isInSkippedTail`, запуск отсчёта и сдвиг конца пропуска (`withPreSkipOffset`);
     `shouldDelayedAutoSkip()` рядом с `shouldSkip()`; `cancelDelayedSkip()` в `resetValues()`;
     в `startSponsorSchedule` `DelayedAutoSkip` обрабатывается как `ManualSkip`.
   - `src/config.ts` — вызов `migrateDiemonicConfig()` в начале `migrateOldSyncFormats()`.
   - `src/components/options/CategorySkipOptionsComponent.tsx` — пункт `delayedAutoSkip` в выпадающем списке.
   - `src/utils/skipRule.ts` — ключевое слово `Delayed Skip` в расширенных правилах пропуска.
+  - `src/components/NoticeComponent.tsx` — пропсы `diemonicCountdown` (цифра вместо таймера в квадратике,
+    подсказка на крестике) и `diemonicOverlay` (элемент обводки внутри `sponsorSkipNoticeTableContainer`).
+  - `src/components/SkipNoticeComponent.tsx` — подписка на отсчёт в `componentDidMount`/`componentWillUnmount`,
+    `diemonicOnCountdown`/`diemonicUpdateRing`, класс `diemonicDelayedSkip`, двухстрочная кнопка в `getSkipButton`,
+    отмена отсчёта в `reskip()` и `closeListener()`.
+  - `public/content.css` — блок `/* D!EMONIC ... */` в конце: размеры, обводка `.diemonicSkipRing`.
 
 ### 2. Перемотка на 2 секунды раньше конца сегмента
 
@@ -75,7 +105,8 @@ SponsorBlock показывает обычное уведомление ручн
 
 ### 3. Свои значения настроек по умолчанию (`src/config.ts`, `syncDefaults`)
 
-`manualSkipOnFullVideo: true`; кнопки на плеере скрыты (`hide*PlayerControls: true`); `minDuration: 5`;
+`manualSkipOnFullVideo: false` (как у апстрима; явно: категории должны работать одинаково и на видео с меткой
+«всё видео — реклама», иначе там не работают ни автопропуск, ни автопропуск с задержкой — не возвращать `true`); кнопки на плеере скрыты (`hide*PlayerControls: true`); `minDuration: 5`;
 `skipNoticeDuration: 2`; `skipKeybind: Alt+Shift+S`; категории: `sponsor` и `selfpromo` — `DelayedAutoSkip`,
 `poi_highlight` — `ShowOverlay`, `exclusive_access` — `Disabled`; цвета `sponsor`/`selfpromo` поменяны местами.
 

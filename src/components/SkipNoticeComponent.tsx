@@ -16,6 +16,7 @@ import { generateUserID } from "../../maze-utils/src/setup";
 import { keybindToString } from "../../maze-utils/src/config";
 import { getFormattedTime } from "../../maze-utils/src/formating";
 import { getCurrentTime, getVideo } from "../../maze-utils/src/video";
+import { cancelDelayedSkipForSegments, DelayedSkipState, progressToAngle, subscribeDelayedSkip } from "../diemonic/delayedSkip"; // D!EMONIC
 
 enum SkipButtonState {
     Undo, // Unskip
@@ -71,6 +72,8 @@ export interface SkipNoticeState {
     voted?: SkipNoticeAction[];
     copied?: SkipNoticeAction[];
 
+    // D!EMONIC: seconds left until the delayed auto skip (null when no countdown for this notice)
+    diemonicCountdown?: number | null;
 }
 
 class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeState> {
@@ -93,6 +96,10 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
 
     // Used to update on config change
     configListener: () => void;
+
+    // D!EMONIC: delayed auto skip countdown
+    diemonicRingRef: React.RefObject<HTMLDivElement> = React.createRef();
+    diemonicUnsubscribe: (() => void) | null = null;
 
     constructor(props: SkipNoticeProps) {
         super(props);
@@ -162,6 +169,8 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
             // Keep track of what segment the user interacted with.
             voted: new Array(this.props.segments.length).fill(SkipNoticeAction.None),
             copied: new Array(this.props.segments.length).fill(SkipNoticeAction.None),
+
+            diemonicCountdown: null, // D!EMONIC
         }
 
         if (!this.autoSkip) {
@@ -178,6 +187,7 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
         }
 
         const firstColumn = this.getSkipButton(0);
+        const diemonicActive = this.state.diemonicCountdown != null; // D!EMONIC
 
         return (
             <NoticeComponent 
@@ -201,7 +211,10 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
                 firstColumn={firstColumn}
                 dontPauseCountdown={!!this.props.upcomingNotice}
                 bottomRow={[...this.getMessageBoxes(), ...this.getBottomRow() ]}
-                extraClass={this.props.upcomingNotice ? "sponsorSkipUpcomingNotice" : ""}
+                extraClass={(this.props.upcomingNotice ? "sponsorSkipUpcomingNotice" : "")
+                    + (diemonicActive ? " diemonicDelayedSkip" : "") /* D!EMONIC */}
+                diemonicCountdown={this.state.diemonicCountdown}
+                diemonicOverlay={diemonicActive ? <div className="diemonicSkipRing" ref={this.diemonicRingRef} /> : null}
                 onMouseEnter={() => this.onMouseEnter() } >
             </NoticeComponent>
         );
@@ -211,6 +224,36 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
         if (this.props.componentDidMount) {
             this.props.componentDidMount();
         }
+
+        // D!EMONIC: show the delayed auto skip countdown of this notice's segment
+        if (!this.autoSkip && !this.props.upcomingNotice && !this.props.voteNotice) {
+            this.diemonicUnsubscribe = subscribeDelayedSkip((state) => this.diemonicOnCountdown(state));
+        }
+    }
+
+    componentWillUnmount(): void {
+        this.diemonicUnsubscribe?.(); // D!EMONIC
+        this.diemonicUnsubscribe = null;
+    }
+
+    // D!EMONIC
+    diemonicOnCountdown(state: DelayedSkipState | null): void {
+        const mine = state && this.segments.some((s) => s.UUID === state.segmentUUID);
+        const countdown = mine ? state.secondsLeft : null;
+        if (countdown !== this.state.diemonicCountdown) {
+            this.setState({ diemonicCountdown: countdown }, () => this.diemonicUpdateRing(mine ? state.progress : 0));
+        } else if (mine) {
+            this.diemonicUpdateRing(state.progress);
+        }
+    }
+
+    // D!EMONIC: fill the border clockwise from the top middle
+    diemonicUpdateRing(progress: number): void {
+        const ring = this.diemonicRingRef.current;
+        if (!ring) return;
+
+        const angle = progressToAngle(progress, ring.offsetWidth, ring.offsetHeight);
+        ring.style.setProperty("--diemonic-ring-angle", angle.toFixed(2) + "deg");
     }
 
     getBottomRow(): JSX.Element[] {
@@ -386,7 +429,13 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
                             className="sponsorSkipObject sponsorSkipNoticeButton"
                             style={style}
                             onClick={() => this.prepAction(buttonIndex === 1 ? SkipNoticeAction.Unskip1 : SkipNoticeAction.Unskip0)}>
-                        {this.getSkipButtonText(buttonIndex, forceSeek ? ActionType.Skip : null)
+                        {this.state.diemonicCountdown != null && !forceSeek ? ( // D!EMONIC: keybind on a second small line
+                            <>
+                                <span className="diemonicSkipLabel">{this.getSkipButtonText(buttonIndex)}</span>
+                                {this.state.showKeybindHint && Config.config.skipKeybind &&
+                                    <span className="diemonicSkipKeybind">{keybindToString(Config.config.skipKeybind)}</span>}
+                            </>
+                        ) : this.getSkipButtonText(buttonIndex, forceSeek ? ActionType.Skip : null)
                             + (!forceSeek && this.state.showKeybindHint
                                 ? " (" + keybindToString(Config.config.skipKeybind) + ")" : "")}
                     </button>
@@ -634,6 +683,7 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
     }
 
     reskip(buttonIndex: number, index: number, forceSeek: boolean): void {
+        cancelDelayedSkipForSegments([this.segments[index]], "нажата кнопка «Пропустить»"); // D!EMONIC
         this.contentContainer().reskipSponsorTime(this.segments[index], forceSeek);
         this.reskippedMode(buttonIndex);
     }
@@ -769,6 +819,7 @@ class SkipNoticeComponent extends React.Component<SkipNoticeProps, SkipNoticeSta
 
     closeListener(): void {
         this.clearConfigListener();
+        if (!this.autoSkip) cancelDelayedSkipForSegments(this.segments, "уведомление закрыто"); // D!EMONIC
 
         this.props.closeListener();
     }
